@@ -21,6 +21,20 @@ Tot het omzetten na 1 dec (#183) staat in de app nog het lees-token, dus Sync, M
 - **Scherm aan:** `Lessenaar/Resources/wake-lock.js` vervangt `navigator.wakeLock`. Vraagt de pagina een lock (bij het
   openen van de lezer), dan zet de app `isIdleTimerDisabled`; bij loslaten, sluiten van de lezer of naar de achtergrond
   weer uit. Zo werkt het op elke iOS-versie, ook waar de wake lock van WKWebView het scherm niet aan houdt.
+- **Bladmuziek scannen:** de documentscanner van iOS (VisionKit) scant een of meer pagina's, de schil maakt er één PDF van
+  (A4-breed, JPEG) en opent de bestandskiezer om hem te bewaren, bijvoorbeeld in de NAS-map `bladmuziek` (SMB in
+  Bestanden). Daarna kies je hem in Lessenaar zoals elke PDF. De scan gaat niet naar de pagina en niet over het netwerk;
+  de tijdelijke kopie in de app gaat na bewaren of stoppen weg (ADR-2: PDF's nooit naar GitHub). De camera vraagt eerst
+  toestemming (tekst in `project.yml`, `NSCameraUsageDescription`). Code: `Lessenaar/BladmuziekScanner.swift`.
+- **Brug voor de webapp:** `Lessenaar/Resources/schil.js` zet `window.lessenaarSchil` (bevroren, alleen in de schil):
+  - `lessenaarSchil.scan({ naam })` → `Promise`. `naam` is optioneel: voorstel voor de bestandsnaam (zonder `.pdf`), dat
+    Ricardo nog kan aanpassen.
+  - Bewaard: `{ bewaard: true, naam: 'Scan 2026-11-30 14.05.pdf', paginas: 3 }`. Gestopt in de scanner, bij de naam of in
+    de bestandskiezer: `{ bewaard: false, paginas }` (geen fout). Afgewezen met een `Error` als er al een scan loopt
+    (`'bezig'`) of het niet kan (geen camera, geen toestemming; de reden staat in `message`, in het Nederlands).
+  - De webapp toont een knop alleen als `window.lessenaarSchil && typeof window.lessenaarSchil.scan === 'function'`;
+    in Safari en MIDIWeb Browser bestaat de brug niet. `tests/scan.test.mjs` bewaakt de vorm.
+  - Tot de webapp die knop heeft: meetscherm (drie vingers) → **Bladmuziek scannen**.
 - Meetscherm: **houd drie vingers ongeveer een seconde op het scherm**. Het toont de vertraging van het MIDI-pakket in
   iOS tot de app de noot heeft verwerkt (mediaan, p95, max), hoeveel pakketten er gemist zijn, de bronnen, de
   bestemmingen (MIDI-uit), en of het scherm nu aan blijft. De knop **Testnoot** speelt de middelste C kort op elke bestemming.

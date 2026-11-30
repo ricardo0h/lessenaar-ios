@@ -11,6 +11,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private var webView: WKWebView!
     private let bridge = MIDIBridge()
+    private let scanner = BladmuziekScanner()
     private var seq = 0
     private var pageWantsMidi = false
     private var downloadURLs: [ObjectIdentifier: URL] = [:]
@@ -42,7 +43,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let content = WKUserContentController()
         content.add(WeakHandler(self), name: "lessenaarMidi")
         content.add(WeakHandler(self), name: "lessenaarWake")
-        for script in ["midi-polyfill", "wake-lock"] {
+        content.add(WeakHandler(self), name: "lessenaarSchil")
+        for script in ["midi-polyfill", "wake-lock", "schil"] {
             if let url = Bundle.main.url(forResource: script, withExtension: "js"),
                let source = try? String(contentsOf: url, encoding: .utf8) {
                 content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -100,6 +102,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         // Lessenaar vraagt bij terugkomst zelf een nieuwe lock (visibilitychange).
         NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground),
                                                name: UIApplication.didEnterBackgroundNotification, object: nil)
+        BladmuziekScanner.cleanTemp()
         webView.load(URLRequest(url: Self.startURL))
     }
 
@@ -118,6 +121,16 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     fileprivate func received(_ message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+        if message.name == "lessenaarSchil" {
+            // Alleen de eigen pagina (hoofdframe, eigen host) mag de scanner openen, geen iframe van buiten.
+            guard type == "scan", let id = body["id"] as? Int else { return }
+            guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == Self.appHost else {
+                answerScan(id, .fout("niet toegestaan"))
+                return
+            }
+            startScan(naam: body["naam"] as? String ?? "") { [weak self] uitkomst in self?.answerScan(id, uitkomst) }
+            return
+        }
         switch type {
         case "wake":
             guard let id = body["id"] as? Int else { return }
@@ -140,12 +153,53 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
 
+    // MARK: bladmuziek scannen (#8)
+
+    private func startScan(naam: String, finish: @escaping (BladmuziekScanner.Uitkomst) -> Void) {
+        guard presentedViewController == nil else { finish(.fout("bezig")); return }
+        scanner.start(from: self, naam: naam, finish: finish)
+    }
+
+    /// Antwoord naar schil.js. Was de pagina intussen herladen, dan negeert die het (onbekende id).
+    private func answerScan(_ id: Int, _ uitkomst: BladmuziekScanner.Uitkomst) {
+        let js: String
+        switch uitkomst {
+        case let .bewaard(naam, paginas):
+            js = "done(\(id),{bewaard:true,naam:\(Self.jsString(naam)),paginas:\(paginas)})"
+        case let .gestopt(paginas):
+            js = "done(\(id),{bewaard:false,paginas:\(paginas)})"
+        case let .fout(reden):
+            js = "fail(\(id),\(Self.jsString(reden)))"
+        }
+        webView.evaluateJavaScript("window.__lessenaarSchil&&window.__lessenaarSchil.\(js)", completionHandler: nil)
+    }
+
+    private static func jsString(_ value: String) -> String {
+        (try? String(data: JSONEncoder().encode([value]), encoding: .utf8)).map { String($0.dropFirst().dropLast()) } ?? "\"\""
+    }
+
+    /// Ingang op het meetscherm, zolang de webapp nog geen knop heeft.
+    private func scanFromMeting() {
+        startScan(naam: "") { [weak self] uitkomst in
+            let text: String
+            switch uitkomst {
+            case let .bewaard(naam, paginas): text = "Bewaard: \(naam) (\(paginas) \(paginas == 1 ? "pagina" : "pagina's"))."
+            case .gestopt: text = "Niet bewaard."
+            case let .fout(reden): text = reden == "bezig" ? "Er loopt al een scan." : reden
+            }
+            let alert = UIAlertController(title: "Bladmuziek scannen", message: text, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            self?.presentOr(alert) {}
+        }
+    }
+
     // MARK: meetscherm
 
     @objc private func openMeting(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, presentedViewController == nil else { return }
         let view = MetingView(close: { [weak self] in self?.dismiss(animated: true) },
-                              testNote: { [weak self] in self?.testNote() })
+                              testNote: { [weak self] in self?.testNote() },
+                              scan: { [weak self] in self?.dismiss(animated: true) { self?.scanFromMeting() } })
         let host = UIHostingController(rootView: view)
         present(host, animated: true)
     }

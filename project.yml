@@ -25,7 +25,7 @@ targets:
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UIStatusBarStyle: UIStatusBarStyleLightContent
-        NSCameraUsageDescription: Voor een foto bij een melding of bij een les.
+        NSCameraUsageDescription: "Voor een foto bij een melding of een les, en om bladmuziek te scannen. Een scan blijft op dit toestel tot je hem zelf bewaart, bijvoorbeeld in de map bladmuziek op je NAS."
         NSMicrophoneUsageDescription: Voor een video bij een melding of bij een les.
         # iPhone (#127): staand en liggend; ondersteboven niet (iPhones met een notch kennen dat niet).
         UISupportedInterfaceOrientations:

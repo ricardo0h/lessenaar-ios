@@ -145,6 +145,7 @@ struct MetingView: View {
     @ObservedObject var meting = Meting.shared
     var close: () -> Void
     var testNote: () -> Void = {}
+    var scan: () -> Void = {}
     @State private var tick = 0
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -167,6 +168,14 @@ struct MetingView: View {
                     .disabled(meting.destinations.isEmpty)
                     .padding()
                 Text("Speelt de middelste C kort op elke bestemming (MIDI-uit). Hoor je hem op de piano, dan werkt MIDI-uit.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal)
+                Button("Bladmuziek scannen", action: scan)
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .padding()
+                Text("Scant een of meer pagina's met de camera, maakt er één PDF van en bewaart die waar jij kiest (bijvoorbeeld de map bladmuziek op de NAS). Daarna kies je hem in Lessenaar. De scan gaat nergens anders heen.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal)
