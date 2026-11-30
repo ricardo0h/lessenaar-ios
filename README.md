@@ -11,7 +11,7 @@ Tot het omzetten na 1 dec (#183) staat in de app nog het lees-token, dus Sync, M
   de site zelf, zonder nieuwe build. De opslag (IndexedDB) is van deze app en hangt aan die URL.
 - `Lessenaar/Resources/midi-polyfill.js` geeft de pagina `navigator.requestMIDIAccess`. `MIDIBridge.swift` luistert
   met CoreMIDI naar alle bronnen en geeft de ruwe pakketten door; de polyfill splitst ze in losse berichten, zoals Web MIDI.
-  `lessenaar.html` blijft ongewijzigd.
+  De webapp blijft ongewijzigd.
 - Is er een instrument aangesloten (USB of Bluetooth), dan geeft de brug alleen dat door. De netwerksessie van iOS en
   virtuele poorten van andere apps (zoals `MIDIWeb Out`) alleen als er niets anders is.
 - **MIDI-uit:** de bestemmingen staan als `MIDIAccess.outputs` in de pagina, met dezelfde voorkeur (een echt instrument
@@ -56,5 +56,5 @@ gebruikt een door Apple beheerd distributiecertificaat.
 Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`. Optioneel de variabele `APPLE_TEAM_ID`; zonder die komt de team-id uit
 App Store Connect (`seedId` van de bundle-id).
 
-Lokaal testen tegen een eigen kopie van de pagina:
-`LESSENAAR_HTML=../piano-practice-tracker/piano_practice/web/lessenaar.html node --test tests/*.test.mjs`
+Lokaal testen tegen een eigen kopie van de pagina: eerst `lessenaar --build /tmp/site` in `piano-practice-tracker`, dan
+`LESSENAAR_HTML=/tmp/site/index.html node --test tests/*.test.mjs`.
