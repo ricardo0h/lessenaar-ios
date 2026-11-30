@@ -16,6 +16,8 @@ final class Meting: ObservableObject {
     @Published private(set) var sentOK = 0                  // berichten naar een bestemming die CoreMIDI aannam
     @Published private(set) var sentFailed = 0              // en die niet aankwamen bij CoreMIDI (onbekende bestemming, fout)
     @Published var screenOn = false                         // de pagina houdt een wake lock vast (scherm blijft aan)
+    @Published var terugvalOordeel = "nog niet gepeild"       // laatste oordeel van terugval.js over de geladen pagina (#8)
+    @Published var terugvalBewaard: String?                  // melding als bewaren van de kopie mislukte
     private(set) var since = Date()
     private var pending: [Int: (hostTime: UInt64, notes: Int)] = [:]
     private var running: [Int32: UInt8] = [:]
@@ -136,6 +138,8 @@ final class Meting: ObservableObject {
         Bestemmingen: \(destinations.isEmpty ? "geen" : destinations.map(\.name).joined(separator: ", "))
         Naar bestemming gestuurd: \(sentOK)\(sentFailed > 0 ? " (mislukt: \(sentFailed))" : "")
         Scherm blijft aan: \(screenOn ? "ja" : "nee")
+        Deze pagina: \(terugvalOordeel)
+        Vorige versie bewaard: \(Terugval.info().map { "\($0.versie) (\($0.bewaardOp.formatted(date: .abbreviated, time: .shortened)))" } ?? "nog niet")\(terugvalBewaard.map { "\n" + $0 } ?? "")
         """
     }
 }
@@ -146,6 +150,7 @@ struct MetingView: View {
     var close: () -> Void
     var testNote: () -> Void = {}
     var scan: () -> Void = {}
+    var terugval: () -> Void = {}
     @State private var tick = 0
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -176,6 +181,15 @@ struct MetingView: View {
                     .controlSize(.large)
                     .padding()
                 Text("Scant een of meer pagina's met de camera, maakt er één PDF van en bewaart die waar jij kiest (bijvoorbeeld de map bladmuziek op de NAS). Daarna kies je hem in Lessenaar. De scan gaat nergens anders heen.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal)
+                Button("Vorige versie openen", action: terugval)
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .disabled(Terugval.info() == nil)
+                    .padding()
+                Text("Opent de laatst bewaarde goede versie, zoals bij \"Vorige versie gebruiken\" als Lessenaar niet laadt: dezelfde bibliotheek, zonder sync naar GitHub. Terug met \"Nieuwe versie proberen\" in de gele balk.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal)

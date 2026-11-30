@@ -38,7 +38,27 @@ Tot het omzetten na 1 dec (#183) staat in de app nog het lees-token, dus Sync, M
 - Meetscherm: **houd drie vingers ongeveer een seconde op het scherm**. Het toont de vertraging van het MIDI-pakket in
   iOS tot de app de noot heeft verwerkt (mediaan, p95, max), hoeveel pakketten er gemist zijn, de bronnen, de
   bestemmingen (MIDI-uit), en of het scherm nu aan blijft. De knop **Testnoot** speelt de middelste C kort op elke bestemming.
-- Geen service worker en geen offline start. Zonder wifi zie je "Lessenaar laadt niet" en een knop Opnieuw.
+- **Terugval op de laatste goede versie:** start een versie van de site goed (geladen, opslag open en de zelftest van
+  precies die versie zonder rood), dan bewaart de schil die versie (HTML en pdf.js) in `Application Support/Terugval`.
+  Eén kopie; de schil haalt de site daarvoor opnieuw op en bewaart alleen als het dezelfde versie is.
+  - Laadt de nieuwe versie niet (geen netwerk, een HTTP-fout, het script start niet na 4 s, of na 15 s nog steeds
+    "Bibliotheek openen…"/leeg, of na 20 s nog niet geladen), dan zie je "Lessenaar laadt niet" met **Opnieuw proberen**
+    en, als er een kopie is, **Vorige versie gebruiken**. Nooit stil; een rode zelftest is geen "laadt niet" (de webapp meldt
+    dat zelf).
+  - De kopie laadt met `loadSimulatedRequest` op precies `https://ricardo0h.github.io/lessenaar/`: dezelfde origin en
+    dus dezelfde IndexedDB en localStorage, geen `file://` of eigen schema. Een gele balk zegt dat het de vorige versie
+    is, met **Nieuwe versie proberen**. In die modus staat `api.github.com` dicht (content rule): geen sync, back-up of
+    melding, zodat een oude versie niets ouds naar de data-repo schrijft. pdf.js komt uit de kopie, dus PDF's openen ook
+    zonder wifi. Herladen gaat naar de kopie, niet stil naar het netwerk.
+  - Veiligheid: kent de opslag bij het openen Lessenaar niet (geen `lessenaar.`-sleutel in localStorage, dus niet
+    dezelfde opslag) of kan de oude versie de bibliotheek niet openen, dan stopt de schil de kopie meteen.
+  - De regels staan in `Lessenaar/Resources/terugval.js` (`peil`, `oordeel`, `bron`), getest in `tests/terugval.test.mjs`,
+    ook tegen de live site (de namen die het leest: `APP_VERSION`, `store`, `lessenaar.selftest`, `#main`, `PDFJS`).
+  - Wat de webapp zou kunnen aanbieden, zodat de schil niet hoeft te raden: een bericht aan de schil als het opstarten
+    klaar is en als de zelftest klaar is (bijv. `webkit.messageHandlers.lessenaarSchil.postMessage({ type: 'zelftest', versie, rood })`).
+  - Meetscherm: "Deze pagina" (laatste oordeel), "Vorige versie bewaard" en de knop **Vorige versie openen**.
+- Geen service worker (WKWebView heeft er zonder App-Bound Domains geen). Zonder wifi en zonder bewaarde versie zie je
+  "Lessenaar laadt niet" en een knop Opnieuw proberen.
 - **iPad en iPhone** (`TARGETED_DEVICE_FAMILY` 1,2). De iPad is het thuis van de data; de iPhone is een tweede apparaat
   dat alleen sessies en meldingen toevoegt (ADR-8, #127 in `piano-practice-tracker`). Dat regelt de webapp, niet de schil.
 - **Kenmerk in de user agent:** de schil zet `Lessenaar-iOS/<versie> (iPhone)` of `Lessenaar-iOS/<versie> (iPad)` achter
