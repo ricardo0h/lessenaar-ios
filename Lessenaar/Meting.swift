@@ -16,6 +16,8 @@ final class Meting: ObservableObject {
     @Published private(set) var sentOK = 0                  // berichten naar een bestemming die CoreMIDI aannam
     @Published private(set) var sentFailed = 0              // en die niet aankwamen bij CoreMIDI (onbekende bestemming, fout)
     @Published var screenOn = false                         // de pagina houdt een wake lock vast (scherm blijft aan)
+    @Published var terugvalOordeel = "nog niet gepeild"       // laatste oordeel van terugval.js over de geladen pagina (#8)
+    @Published var terugvalBewaard: String?                  // melding als bewaren van de kopie mislukte
     private(set) var since = Date()
     private var pending: [Int: (hostTime: UInt64, notes: Int)] = [:]
     private var running: [Int32: UInt8] = [:]
@@ -136,6 +138,8 @@ final class Meting: ObservableObject {
         Bestemmingen: \(destinations.isEmpty ? "geen" : destinations.map(\.name).joined(separator: ", "))
         Naar bestemming gestuurd: \(sentOK)\(sentFailed > 0 ? " (mislukt: \(sentFailed))" : "")
         Scherm blijft aan: \(screenOn ? "ja" : "nee")
+        Deze pagina: \(terugvalOordeel)
+        Vorige versie bewaard: \(Terugval.info().map { "\($0.versie) (\($0.bewaardOp.formatted(date: .abbreviated, time: .shortened)))" } ?? "nog niet")\(terugvalBewaard.map { "\n" + $0 } ?? "")
         """
     }
 }

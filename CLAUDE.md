@@ -15,5 +15,8 @@ iOS-schil om Lessenaar (WKWebView + CoreMIDI): Lessenaar op de iPad en de iPhone
   draait `requestWakeLock` van de live site ertegen.
 - Brug voor de webapp: `window.lessenaarSchil` uit `schil.js` (nu alleen `scan()`); de vorm staat in de README en
   `tests/scan.test.mjs`. Een wijziging aan de vorm kan een knop in de webapp breken: alleen uitbreiden.
+- **Terugval (risicocode: bepaalt of de app laadt):** de kopie laadt altijd op dezelfde URL (`loadSimulatedRequest`),
+  nooit via `file://` of een eigen schema; in terugvalmodus blijft `api.github.com` dicht. `terugval.js` leest namen uit
+  de webapp; `tests/terugval.test.mjs` bewaakt die tegen de live site. Reviewer op Opus.
 - `testflight` draait ook elke 1e van de maand (builds verlopen na 90 dagen).
 - Swift kun je in de cloud-sandbox niet bouwen: de CI (`build`) is de compiler. Een merge naar `main` gaat naar TestFlight.
