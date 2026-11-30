@@ -276,6 +276,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         wakeLocks = []          // en de locks van de vorige pagina gelden niet meer
         Meting.shared.pageReloaded()
         peilTimer?.invalidate()
+        peilOpnieuw = false
         finishedAt = nil
         laadtKopie = false
     }
@@ -294,6 +295,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private func startPeilTimer() {
         peilTimer?.invalidate()
+        peilOpnieuw = false
         peilTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.peil() }
         }
@@ -321,6 +323,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 decisionHandler(.cancel)
                 laadKopie()
             }
+            return
+        }
+        // Gestopt (kopie weggehaald of onderweg naar de nieuwe versie): alleen het lege blad.
+        if modus == .gestopt, action.targetFrame?.isMainFrame != false, url.scheme != "about" {
+            decisionHandler(.cancel)
             return
         }
         let scheme = url.scheme ?? ""
@@ -385,6 +392,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func showOffline(_ error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled else { return }
         laadTimer?.invalidate()
+        laadOpnieuw = false
         switch modus {
         case .terugval: stopTerugval("De bewaarde versie start niet (\(error.localizedDescription)).")
         case .netwerk: toonKeuze("Is er wifi? (\(error.localizedDescription))")
@@ -503,7 +511,10 @@ extension WebViewController {
             let nav = webView.load(URLRequest(url: URL(string: "about:blank")!))
             volg(nav)
             naarNetwerk = nav
-            if nav == nil { naarNetwerk = nil; laadNetwerkNu() }
+            if nav == nil {   // de kopie kon niet weg: dan de regel ook niet eraf
+                naarNetwerk = nil
+                toonKeuze("De vorige versie kon niet gestopt worden. Sluit de app en open hem opnieuw.", terugvalMag: false)
+            }
             return
         }
         laadNetwerkNu()
