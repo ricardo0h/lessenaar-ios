@@ -13,5 +13,7 @@ werkwijze staan in de `CLAUDE.md` van die repo en gelden hier ook (Nederlands, b
   (#127). `tests/useragent.test.mjs` bewaakt het.
 - Scherm aan: `wake-lock.js` vervangt `navigator.wakeLock` en native zet `isIdleTimerDisabled`; `tests/wakelock.test.mjs`
   draait `requestWakeLock` van de live site ertegen.
+- Brug voor de webapp: `window.lessenaarSchil` uit `schil.js` (nu alleen `scan()`); de vorm staat in de README en
+  `tests/scan.test.mjs`. Een wijziging aan de vorm kan een knop in de webapp breken: alleen uitbreiden.
 - `testflight` draait ook elke 1e van de maand (builds verlopen na 90 dagen).
 - Swift kun je in de cloud-sandbox niet bouwen: de CI (`build`) is de compiler. Een merge naar `main` gaat naar TestFlight.
