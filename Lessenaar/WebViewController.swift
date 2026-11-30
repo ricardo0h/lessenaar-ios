@@ -24,7 +24,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
     // Terugval op de laatste goede versie (#8), zie Terugval.swift en Resources/terugval.js.
-    private enum Modus { case netwerk, terugval }
+    /// netwerk: de site zelf. terugval: de bewaarde kopie (GitHub dicht). gestopt: een kopie is weggehaald en de pagina
+    /// is leeg (about:blank), tot Ricardo "Opnieuw proberen" kiest; in die stand start niets vanzelf.
+    private enum Modus { case netwerk, terugval, gestopt }
     private var modus = Modus.netwerk
     private var content: WKUserContentController!
     private var keuze: UIView?               // "Lessenaar laadt niet" met de keuze
@@ -37,6 +39,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var peilTimer: Timer?
     private var finishedAt: Date?
     private var laadtKopie = false
+    private var huidige: WKNavigation?       // de laatste navigatie die de schil zelf startte
+    private let vervangen = NSHashTable<WKNavigation>.weakObjects()   // callbacks hiervan zijn te laat: negeren
+    private var naarNetwerk: WKNavigation?   // about:blank om een kopie weg te halen vóór de nieuwe versie laadt
+    private var laadOpnieuw = false          // laadTimer liep toen de app naar de achtergrond ging
+    private var peilOpnieuw = false          // peilTimer liep toen de app naar de achtergrond ging
     private var foutGetoond = false
     private lazy var terugvalJS = Terugval.context()
     private var bewaren: Task<Void, Never>?
@@ -124,6 +131,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         // Lessenaar vraagt bij terugkomst zelf een nieuwe lock (visibilitychange).
         NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground),
                                                name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+        Terugval.opruimen()
         BladmuziekScanner.cleanTemp()
         laadNetwerk()
     }
@@ -131,6 +141,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     @objc private func didEnterBackground() {
         wakeLocks = []
         bridge.stopAll()   // niets blijft doorspelen op de piano als de app weg is
+        // Op de achtergrond staat de pagina stil: die tijd telt niet mee voor "laadt niet" (#8).
+        if laadTimer?.isValid == true { laadTimer?.invalidate(); laadOpnieuw = true }
+        if peilTimer?.isValid == true { peilTimer?.invalidate(); peilOpnieuw = true }
+    }
+
+    @objc private func didBecomeActive() {
+        if laadOpnieuw { laadOpnieuw = false; startLaadTimer() }
+        if peilOpnieuw, finishedAt != nil { peilOpnieuw = false; finishedAt = Date(); startPeilTimer() }
     }
 
     private func call(_ function: String, _ arguments: String) {
@@ -221,8 +239,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         guard gesture.state == .began, presentedViewController == nil else { return }
         let view = MetingView(close: { [weak self] in self?.dismiss(animated: true) },
                               testNote: { [weak self] in self?.testNote() },
-                              scan: { [weak self] in self?.dismiss(animated: true) { self?.scanFromMeting() } },
-                              terugval: { [weak self] in self?.dismiss(animated: true) { self?.laadKopie() } })
+                              scan: { [weak self] in self?.dismiss(animated: true) { self?.scanFromMeting() } })
         let host = UIHostingController(rootView: view)
         present(host, animated: true)
     }
@@ -241,7 +258,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // MARK: navigatie
 
+    private func teLaat(_ navigation: WKNavigation?) -> Bool {
+        guard let navigation else { return false }
+        return vervangen.contains(navigation)
+    }
+
+    /// Elke load van de schil zelf: de vorige navigatie telt niet meer (late callbacks daarvan worden genegeerd).
+    private func volg(_ navigation: WKNavigation?) {
+        if let huidige { vervangen.add(huidige) }
+        huidige = navigation
+    }
+
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if teLaat(navigation) { return }
         pageWantsMidi = false   // nieuwe pagina: wacht tot die zelf om MIDI vraagt
         bridge.stopAll()        // wat de vorige pagina nog had ingepland, speelt niet meer
         wakeLocks = []          // en de locks van de vorige pagina gelden niet meer
@@ -252,15 +281,30 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if teLaat(navigation) { return }
+        if leegKlaar(navigation) { return }
         laadTimer?.invalidate()
-        guard webView.url?.host == Self.appHost else { return }   // about:blank na een gestopte terugval
+        laadOpnieuw = false
+        guard modus != .gestopt, webView.url?.host == Self.appHost else { return }   // about:blank na een gestopte kopie
         if keuzeUitWachten { verbergKeuze() }
         finishedAt = Date()
         peil()
+        startPeilTimer()
+    }
+
+    private func startPeilTimer() {
         peilTimer?.invalidate()
         peilTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.peil() }
         }
+    }
+
+    /// De kopie is weg (about:blank geladen of mislukt): nu pas de regel eraf en de nieuwe versie laden.
+    private func leegKlaar(_ navigation: WKNavigation?) -> Bool {
+        guard let naarNetwerk, let navigation, navigation === naarNetwerk else { return false }
+        self.naarNetwerk = nil
+        laadNetwerkNu()
+        return true
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -307,36 +351,44 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
-            if url.host == Self.appHost { if modus == .netwerk { webView.load(action.request) } } else if url.scheme == "http" || url.scheme == "https" { UIApplication.shared.open(url) }
+            if url.host == Self.appHost { if modus == .netwerk { volg(webView.load(action.request)) } } else if url.scheme == "http" || url.scheme == "https" { UIApplication.shared.open(url) }
             // blob:/data: in een nieuw venster niet laden: dan is de app weg en kun je niet terug
         }
         return nil
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if teLaat(navigation) || leegKlaar(navigation) { return }
+        laadtKopie = false
         let nsError = error as NSError
-        // Door ons afgebroken (fout van de site, al getoond): WebKitErrorFrameLoadInterruptedByPolicyChange.
-        if foutGetoond, nsError.domain == "WebKitErrorDomain", nsError.code == 102 { return }
+        // Door de schil zelf afgebroken (beleid: fout van de site al getoond, kopie opnieuw, download):
+        // WebKitErrorFrameLoadInterruptedByPolicyChange. Geen netwerkfout.
+        if nsError.domain == "WebKitErrorDomain", nsError.code == 102 { return }
         showOffline(error)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if teLaat(navigation) || leegKlaar(navigation) { return }
         if (error as NSError).code != NSURLErrorCancelled { showOffline(error) }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         wakeLocks = []
         bridge.stopAll()
-        if modus == .terugval { laadKopie() } else { webView.reload() }
+        switch modus {
+        case .netwerk: volg(webView.reload())
+        case .terugval: laadKopie()   // Ricardo koos de kopie; die opnieuw, nooit stil de nieuwe versie
+        case .gestopt: if naarNetwerk != nil { naarNetwerk = nil; laadNetwerkNu() }   // anders: leeg laten, de keuze staat er
+        }
     }
 
     private func showOffline(_ error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled else { return }
         laadTimer?.invalidate()
-        if modus == .terugval {
-            stopTerugval("De bewaarde versie start niet (\(error.localizedDescription)).")
-        } else {
-            toonKeuze("Is er wifi? (\(error.localizedDescription))")
+        switch modus {
+        case .terugval: stopTerugval("De bewaarde versie start niet (\(error.localizedDescription)).")
+        case .netwerk: toonKeuze("Is er wifi? (\(error.localizedDescription))")
+        case .gestopt: break
         }
     }
 
@@ -438,19 +490,37 @@ extension WebViewController {
     }
 
     /// De nieuwe versie van het netwerk (normaal opstarten, "Opnieuw proberen", "Nieuwe versie proberen").
+    /// Draaide er een kopie, dan eerst die weg (about:blank, met GitHub nog dicht) en pas daarna de regel eraf: anders
+    /// draait de oude versie zonder regel door tot de nieuwe commit, en zonder wifi zelfs blijvend (review #11).
     private func laadNetwerk() {
+        verbergKeuze()
+        toonBalk(nil)
+        peilTimer?.invalidate()
+        laadTimer?.invalidate()
+        finishedAt = nil
+        if modus != .netwerk {
+            modus = .gestopt
+            let nav = webView.load(URLRequest(url: URL(string: "about:blank")!))
+            volg(nav)
+            naarNetwerk = nav
+            if nav == nil { naarNetwerk = nil; laadNetwerkNu() }
+            return
+        }
+        laadNetwerkNu()
+    }
+
+    private func laadNetwerkNu() {
         modus = .netwerk
         foutGetoond = false
-        toonBalk(nil)
-        verbergKeuze()
+        laadtKopie = false
         content.removeAllContentRuleLists()
         installScripts(pdfjs: [])
         startLaadTimer()
-        webView.load(URLRequest(url: Self.startURL))
+        volg(webView.load(URLRequest(url: Self.startURL)))
     }
 
     /// De bewaarde kopie, alleen na een keuze van Ricardo. Dezelfde URL en dus dezelfde origin en opslag; GitHub dicht.
-    fileprivate func laadKopie() {
+    private func laadKopie() {
         guard let kopie = Terugval.lees() else {
             toonKeuze("Er is geen complete vorige versie bewaard.", terugvalMag: false)
             return
@@ -465,6 +535,7 @@ extension WebViewController {
                                    terugvalMag: false)
                     return
                 }
+                self.naarNetwerk = nil
                 self.modus = .terugval
                 self.foutGetoond = false
                 self.verbergKeuze()
@@ -476,17 +547,19 @@ extension WebViewController {
                 self.laadtKopie = true
                 let response = HTTPURLResponse(url: Self.startURL, statusCode: 200, httpVersion: "HTTP/1.1",
                                                headerFields: ["Content-Type": "text/html; charset=utf-8"])!
-                self.webView.loadSimulatedRequest(URLRequest(url: Self.startURL), response: response, responseData: kopie.html)
+                self.volg(self.webView.loadSimulatedRequest(URLRequest(url: Self.startURL), response: response, responseData: kopie.html))
             }
         }
     }
 
     /// De oude versie kan niet veilig draaien (andere opslag, bibliotheek gaat niet open): meteen weg, niets laten doen.
     private func stopTerugval(_ reden: String) {
+        modus = .gestopt   // de regel blijft aan; niets start vanzelf opnieuw (ook niet na een gestopt WebContent-proces)
         peilTimer?.invalidate()
         laadTimer?.invalidate()
+        laadtKopie = false
         webView.stopLoading()
-        webView.load(URLRequest(url: URL(string: "about:blank")!))
+        volg(webView.load(URLRequest(url: URL(string: "about:blank")!)))
         toonKeuze(reden + " Probeer de nieuwe versie opnieuw.", terugvalMag: false)
     }
 
@@ -496,11 +569,12 @@ extension WebViewController {
         laadTimer = Timer.scheduledTimer(withTimeInterval: Double(Self.laadMs) / 1000, repeats: false) { [weak self] _ in
             Task { @MainActor in
                 guard let self, self.finishedAt == nil else { return }
-                if self.modus == .terugval {
-                    self.stopTerugval("De bewaarde versie start niet.")
-                } else {
+                switch self.modus {
+                case .terugval: self.stopTerugval("De bewaarde versie start niet.")
+                case .netwerk:
                     self.toonKeuze("Lessenaar laadt niet binnen \(Self.laadMs / 1000) seconden.")
                     self.keuzeUitWachten = true
+                case .gestopt: break
                 }
             }
         }
@@ -508,7 +582,7 @@ extension WebViewController {
 
     /// Elke seconde na didFinish: wat vindt terugval.js van de pagina?
     private func peil() {
-        guard let start = finishedAt else { peilTimer?.invalidate(); return }
+        guard let start = finishedAt, modus != .gestopt else { peilTimer?.invalidate(); return }
         let ms = Int(Date().timeIntervalSince(start) * 1000)
         let terugval = modus == .terugval
         guard ms <= Self.peilTotMs, let vraag = Terugval.vraag(terugvalJS, ms: ms, terugval: terugval) else {
@@ -527,7 +601,7 @@ extension WebViewController {
     }
 
     private func verwerk(_ json: String?, ms: Int, terugval: Bool) {
-        guard finishedAt != nil, terugval == (modus == .terugval) else { return }   // intussen iets anders geladen
+        guard finishedAt != nil, modus != .gestopt, terugval == (modus == .terugval) else { return }   // intussen iets anders geladen
         let oordeel = json.flatMap { try? JSONDecoder().decode(Oordeel.self, from: Data($0.utf8)) }
             ?? Oordeel(staat: ms >= 4000 ? "kapot" : "wacht", reden: "De pagina reageert niet.", versie: nil)
         Meting.shared.terugvalOordeel = oordeel.staat + (oordeel.reden.isEmpty ? "" : ": " + oordeel.reden)

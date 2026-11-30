@@ -24,8 +24,11 @@ enum Terugval {
 
     static let scriptNames = ["pdf.min.js", "pdf.worker.min.js"]
 
-    /// Content rule list voor terugvalmodus: niets naar de API van GitHub (sync, back-up, meldingen).
-    static let regels = #"[{"trigger":{"url-filter":"^https?://api\\.github\\.com"},"action":{"type":"block"}}]"#
+    /// Content rule list voor terugvalmodus: niets naar de API van GitHub (sync, back-up, meldingen). Google Fonts ook
+    /// dicht: die stylesheet houdt op een traag netwerk het opstarten op; het systeemlettertype is goed genoeg.
+    static let regels = #"[{"trigger":{"url-filter":"^https?://api\\.github\\.com"},"action":{"type":"block"}},"#
+        + #"{"trigger":{"url-filter":"^https?://fonts\\.googleapis\\.com"},"action":{"type":"block"}},"#
+        + #"{"trigger":{"url-filter":"^https?://fonts\\.gstatic\\.com"},"action":{"type":"block"}}]"#
 
     static var dir: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -104,7 +107,6 @@ enum Terugval {
         let fm = FileManager.default
         let parent = dir.deletingLastPathComponent()
         let nieuw = parent.appendingPathComponent("Terugval-nieuw-" + UUID().uuidString, isDirectory: true)
-        let oud = parent.appendingPathComponent("Terugval-oud-" + UUID().uuidString, isDirectory: true)
         do {
             try fm.createDirectory(at: nieuw, withIntermediateDirectories: true)
             try html.write(to: nieuw.appendingPathComponent("index.html"))
@@ -113,16 +115,24 @@ enum Terugval {
             encoder.dateEncodingStrategy = .iso8601
             let info = Info(versie: versie, pdfjs: pad, sha256: sha256(html), bewaardOp: Date())
             try encoder.encode(info).write(to: nieuw.appendingPathComponent("meta.json"))
-            if fm.fileExists(atPath: dir.path) { try fm.moveItem(at: dir, to: oud) }
-            try fm.moveItem(at: nieuw, to: dir)
-            try? fm.removeItem(at: oud)
+            if fm.fileExists(atPath: dir.path) {
+                _ = try fm.replaceItemAt(dir, withItemAt: nieuw)   // in één stap (APFS); de oude map gaat weg
+            } else {
+                try fm.moveItem(at: nieuw, to: dir)
+            }
             return true
         } catch {
             try? fm.removeItem(at: nieuw)
-            // Is de oude kopie al verplaatst maar de nieuwe niet op zijn plek: de oude terugzetten.
-            if !fm.fileExists(atPath: dir.path), fm.fileExists(atPath: oud.path) { try? fm.moveItem(at: oud, to: dir) }
             return false
         }
+    }
+
+    /// Restjes van een afgebroken bewaarbeurt (app gestopt tijdens het schrijven).
+    static func opruimen() {
+        let fm = FileManager.default
+        let parent = dir.deletingLastPathComponent()
+        let items = (try? fm.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)) ?? []
+        for url in items where url.lastPathComponent.hasPrefix("Terugval-") { try? fm.removeItem(at: url) }
     }
 
     private static func get(_ url: URL) async -> Data? {

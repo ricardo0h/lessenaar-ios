@@ -39,7 +39,9 @@
   // Daarom geeft native ze mee: vraag() bouwt de expressie die native met evaluateJavaScript in de pagina draait.
   function vraag(ms, terugval) {
     return '(function(){try{var t=window.__lessenaarTerugval;if(!t)return null;' +
-      "var g={versie:typeof APP_VERSION==='undefined'?undefined:APP_VERSION,store:typeof store==='undefined'?undefined:store};" +
+      // Elke naam apart: crasht het script van de pagina vóór een const, dan gooit typeof daar (TDZ).
+      "var g={};try{g.versie=typeof APP_VERSION==='undefined'?undefined:APP_VERSION;}catch(e){}" +
+      "try{g.store=typeof store==='undefined'?undefined:store;}catch(e){}" +
       'return JSON.stringify(t.oordeel(t.peil(g),{ms:' + Math.max(0, Math.round(Number(ms) || 0)) + ',terugval:' + (terugval ? 'true' : 'false') + '}));' +
       '}catch(e){return null;}})()';
   }

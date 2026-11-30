@@ -147,3 +147,17 @@ test('live site: wat terugval.js leest, bestaat zo in Lessenaar', async () => {
   assert.ok(src.includes("LS.get('zelftest', true) === false"), 'zelftest uit');
   assert.ok(src.includes("'Bibliotheek openen…'") && src.includes('id="main"'), '#main en de opstarttekst');
 });
+
+test('regels voor terugvalmodus (Terugval.swift): geldige JSON, GitHub-API dicht, regex zonder | (WebKit kent dat niet)', () => {
+  const swift = readFileSync(new URL('../Lessenaar/Terugval.swift', import.meta.url), 'utf8');
+  const start = swift.indexOf('static let regels');
+  const end = swift.indexOf('\n\n', start);
+  const json = [...swift.slice(start, end).matchAll(/#"(.*?)"#/g)].map(m => m[1]).join('');
+  const rules = JSON.parse(json);
+  const filters = rules.map(r => (assert.equal(r.action.type, 'block'), r.trigger['url-filter']));
+  for (const f of filters) assert.ok(!f.includes('|'), f);
+  const blocked = url => filters.some(f => new RegExp(f).test(url));
+  assert.ok(blocked('https://api.github.com/repos/x/y/contents/backup/lessenaar.json'));
+  assert.ok(blocked('https://fonts.googleapis.com/css2?family=x'));
+  assert.ok(!blocked('https://ricardo0h.github.io/lessenaar/vendor/pdfjs-3.11.174/pdf.min.js'));
+});

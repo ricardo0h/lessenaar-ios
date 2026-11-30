@@ -56,7 +56,15 @@ Tot het omzetten na 1 dec (#183) staat in de app nog het lees-token, dus Sync, M
     ook tegen de live site (de namen die het leest: `APP_VERSION`, `store`, `lessenaar.selftest`, `#main`, `PDFJS`).
   - Wat de webapp zou kunnen aanbieden, zodat de schil niet hoeft te raden: een bericht aan de schil als het opstarten
     klaar is en als de zelftest klaar is (bijv. `webkit.messageHandlers.lessenaarSchil.postMessage({ type: 'zelftest', versie, rood })`).
-  - Meetscherm: "Deze pagina" (laatste oordeel), "Vorige versie bewaard" en de knop **Vorige versie openen**.
+  - "Nieuwe versie proberen" haalt eerst de kopie weg (leeg scherm, GitHub nog dicht) en laadt pas daarna de site;
+    gaat een gestopte kopie weg, dan blijft het scherm leeg met de keuze, ook na een herstart van het WebContent-proces.
+  - Op de achtergrond telt de tijd niet mee voor "laadt niet".
+  - Bekende gevolgen: de oude versie draait haar eigen zelftest en schrijft geblokkeerde verzoeken in haar foutlog; dat
+    (alleen diagnose, geen data) gaat later met de nieuwe versie mee. Wordt de app gesloten tijdens de eerste zelftest van
+    een versie, dan wordt die versie nooit "goed" en blijft de vorige kopie staan. Een oude versie schrijft in dezelfde
+    IndexedDB; wat alleen een nieuwere versie kent, is daar niet tegen beschermd.
+  - Meetscherm: "Deze pagina" (laatste oordeel) en "Vorige versie bewaard". Geen knop om de kopie zomaar te openen: die
+    komt alleen in beeld als de nieuwe versie niet laadt (testen: vliegtuigmodus aan en de app opnieuw starten).
 - Geen service worker (WKWebView heeft er zonder App-Bound Domains geen). Zonder wifi en zonder bewaarde versie zie je
   "Lessenaar laadt niet" en een knop Opnieuw proberen.
 - **iPad en iPhone** (`TARGETED_DEVICE_FAMILY` 1,2). De iPad is het thuis van de data; de iPhone is een tweede apparaat

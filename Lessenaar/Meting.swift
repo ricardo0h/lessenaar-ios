@@ -150,7 +150,6 @@ struct MetingView: View {
     var close: () -> Void
     var testNote: () -> Void = {}
     var scan: () -> Void = {}
-    var terugval: () -> Void = {}
     @State private var tick = 0
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -181,15 +180,6 @@ struct MetingView: View {
                     .controlSize(.large)
                     .padding()
                 Text("Scant een of meer pagina's met de camera, maakt er één PDF van en bewaart die waar jij kiest (bijvoorbeeld de map bladmuziek op de NAS). Daarna kies je hem in Lessenaar. De scan gaat nergens anders heen.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal)
-                Button("Vorige versie openen", action: terugval)
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .disabled(Terugval.info() == nil)
-                    .padding()
-                Text("Opent de laatst bewaarde goede versie, zoals bij \"Vorige versie gebruiken\" als Lessenaar niet laadt: dezelfde bibliotheek, zonder sync naar GitHub. Terug met \"Nieuwe versie proberen\" in de gele balk.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal)
