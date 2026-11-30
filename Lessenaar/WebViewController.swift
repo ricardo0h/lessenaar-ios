@@ -11,7 +11,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private var webView: WKWebView!
     private let bridge = MIDIBridge()
-    private let scanner = Scanner()
+    private let scanner = BladmuziekScanner()
     private var seq = 0
     private var pageWantsMidi = false
     private var downloadURLs: [ObjectIdentifier: URL] = [:]
@@ -102,6 +102,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         // Lessenaar vraagt bij terugkomst zelf een nieuwe lock (visibilitychange).
         NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground),
                                                name: UIApplication.didEnterBackgroundNotification, object: nil)
+        BladmuziekScanner.cleanTemp()
         webView.load(URLRequest(url: Self.startURL))
     }
 
@@ -122,8 +123,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         if message.name == "lessenaarSchil" {
             // Alleen de eigen pagina (hoofdframe, eigen host) mag de scanner openen, geen iframe van buiten.
-            guard type == "scan", let id = body["id"] as? Int, message.frameInfo.isMainFrame,
-                  message.frameInfo.securityOrigin.host == Self.appHost else { return }
+            guard type == "scan", let id = body["id"] as? Int else { return }
+            guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == Self.appHost else {
+                answerScan(id, .fout("niet toegestaan"))
+                return
+            }
             startScan(naam: body["naam"] as? String ?? "") { [weak self] uitkomst in self?.answerScan(id, uitkomst) }
             return
         }
@@ -151,13 +155,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // MARK: bladmuziek scannen (#8)
 
-    private func startScan(naam: String, finish: @escaping (Scanner.Uitkomst) -> Void) {
+    private func startScan(naam: String, finish: @escaping (BladmuziekScanner.Uitkomst) -> Void) {
         guard presentedViewController == nil else { finish(.fout("bezig")); return }
         scanner.start(from: self, naam: naam, finish: finish)
     }
 
     /// Antwoord naar schil.js. Was de pagina intussen herladen, dan negeert die het (onbekende id).
-    private func answerScan(_ id: Int, _ uitkomst: Scanner.Uitkomst) {
+    private func answerScan(_ id: Int, _ uitkomst: BladmuziekScanner.Uitkomst) {
         let js: String
         switch uitkomst {
         case let .bewaard(naam, paginas):

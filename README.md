@@ -25,7 +25,7 @@ Tot het omzetten na 1 dec (#183) staat in de app nog het lees-token, dus Sync, M
   (A4-breed, JPEG) en opent de bestandskiezer om hem te bewaren, bijvoorbeeld in de NAS-map `bladmuziek` (SMB in
   Bestanden). Daarna kies je hem in Lessenaar zoals elke PDF. De scan gaat niet naar de pagina en niet over het netwerk;
   de tijdelijke kopie in de app gaat na bewaren of stoppen weg (ADR-2: PDF's nooit naar GitHub). De camera vraagt eerst
-  toestemming (tekst in `project.yml`, `NSCameraUsageDescription`). Code: `Lessenaar/Scanner.swift`.
+  toestemming (tekst in `project.yml`, `NSCameraUsageDescription`). Code: `Lessenaar/BladmuziekScanner.swift`.
 - **Brug voor de webapp:** `Lessenaar/Resources/schil.js` zet `window.lessenaarSchil` (bevroren, alleen in de schil):
   - `lessenaarSchil.scan({ naam })` → `Promise`. `naam` is optioneel: voorstel voor de bestandsnaam (zonder `.pdf`), dat
     Ricardo nog kan aanpassen.

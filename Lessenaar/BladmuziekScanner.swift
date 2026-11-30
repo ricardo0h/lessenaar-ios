@@ -7,7 +7,8 @@ import VisionKit
 /// netwerk; de tijdelijke kopie in de app wordt na het bewaren (of stoppen) weggegooid.
 /// Bereikbaar via `window.lessenaarSchil.scan()` (Resources/schil.js) en via het meetscherm (drie vingers).
 @MainActor
-final class Scanner: NSObject, VNDocumentCameraViewControllerDelegate, UIDocumentPickerDelegate {
+final class BladmuziekScanner: NSObject, VNDocumentCameraViewControllerDelegate, UIDocumentPickerDelegate,
+    UIAdaptivePresentationControllerDelegate {
     enum Uitkomst {
         case bewaard(naam: String, paginas: Int)
         case gestopt(paginas: Int)
@@ -111,9 +112,9 @@ final class Scanner: NSObject, VNDocumentCameraViewControllerDelegate, UIDocumen
     }
 
     private func save(_ images: [UIImage], name: String) {
-        DispatchQueue.global(qos: .userInitiated).async {
-            let data = Self.pdf(from: images)
-            DispatchQueue.main.async { [weak self] in self?.pick(data, name: name, pages: images.count) }
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let data = BladmuziekScanner.pdf(from: images)
+            await MainActor.run { self?.pick(data, name: name, pages: images.count) }
         }
     }
 
@@ -123,7 +124,7 @@ final class Scanner: NSObject, VNDocumentCameraViewControllerDelegate, UIDocumen
         let url = dir.appendingPathComponent(name)
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             try? FileManager.default.removeItem(at: dir)
             end(.fout("De PDF kon niet tijdelijk bewaard worden: " + error.localizedDescription))
@@ -134,15 +135,37 @@ final class Scanner: NSObject, VNDocumentCameraViewControllerDelegate, UIDocumen
         picker.delegate = self
         picker.shouldShowFileExtensions = true
         host.present(picker, animated: true)
+        picker.presentationController?.delegate = self   // weggeveegd zonder "Annuleer": toch afronden
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        let saved = urls.first?.lastPathComponent ?? tempDir?.lastPathComponent ?? ""
-        end(.bewaard(naam: saved, paginas: paginas))
+        let saved = urls.first?.lastPathComponent ?? ""
+        let pages = paginas
+        // Eerst de kiezer weg, dan pas afronden: zo kan het meetscherm zijn melding tonen.
+        dismissThenEnd(controller, .bewaard(naam: saved, paginas: pages))
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        end(.gestopt(paginas: paginas))
+        dismissThenEnd(controller, .gestopt(paginas: paginas))
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        if finish != nil, tempDir != nil { end(.gestopt(paginas: paginas)) }
+    }
+
+    private func dismissThenEnd(_ controller: UIViewController, _ uitkomst: Uitkomst) {
+        if controller.presentingViewController != nil {
+            controller.dismiss(animated: true) { [weak self] in self?.end(uitkomst) }
+        } else {
+            end(uitkomst)
+        }
+    }
+
+    /// Restjes van een scan die midden in het bewaren werd afgebroken (app gestopt): bij het opstarten weg.
+    nonisolated static func cleanTemp() {
+        let tmp = FileManager.default.temporaryDirectory
+        let items = (try? FileManager.default.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil)) ?? []
+        for url in items where url.lastPathComponent.hasPrefix("scan-") { try? FileManager.default.removeItem(at: url) }
     }
 
     // MARK: PDF
