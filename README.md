@@ -5,6 +5,22 @@ plek waar Lessenaar draait. Besluit en overstap: issue #183 in de (privé) repo 
 
 Tot het omzetten na 1 dec (#183) staat in de app nog het lees-token, dus Sync, Melden en Afronden schrijven nog niet naar de data-repo.
 
+## Versies
+
+De **versie** zegt wat de schil kan en gaat alleen omhoog in de PR die hem iets nieuws laat kunnen. De **build** is de
+hoeveelste run van de CI (`<run>.<poging>`) en loopt vanzelf op. Op het meetscherm staan ze als `0.2 (29.1)`; in de
+user agent staat alleen de versie. Besluit: ADR-10 in `piano-practice-tracker`. Nieuwste bovenaan, per versie hooguit
+drie punten.
+
+| Versie | Wat de schil erbij kan | Eerste build |
+| --- | --- | --- |
+| 0.2 | MIDI-uit en de iPhone als tweede apparaat<br>Bladmuziek scannen naar een eigen map<br>Terugval op de laatste goede versie van de site | na 27.1 |
+| 0.1 | De proef: de site in een WKWebView met MIDI-in via CoreMIDI, en het scherm blijft aan | 5.2 |
+
+Van `main` naar het toestel, in vier stations: 1 op `main` · 2 TestFlight-build (vanzelf) · 3 geïnstalleerd via
+TestFlight · 4 getest. Elke build krijgt vanzelf één issue hier: `Testen: schil build <n> (versie <x>)` met hooguit
+vijf stappen, of `Schil-build <n> mislukt` als hij niet in TestFlight kwam. Een gelukte build sluit de oudere.
+
 ## Hoe het werkt
 
 - Een WKWebView laadt de gepubliceerde site `https://ricardo0h.github.io/lessenaar/`. Updates van de app komen dus van
@@ -88,6 +104,8 @@ Er is geen Mac nodig. `.github/workflows/ios.yml`:
 3. `testflight` (macOS): bij elke merge naar `main`, met de hand, en **elke 1e van de maand** (TestFlight-builds
    verlopen na 90 dagen). Registreert de bundle-id, archiveert met automatisch ondertekenen via de App Store
    Connect API-sleutel en uploadt naar TestFlight. Buildnummer: `<run>.<poging>` van de workflow.
+4. `melden` (Linux): na elke run op `main` en de maandbuild, ook als die mislukt of wordt afgebroken: het issue van de
+   build (`ci/build-issue.mjs`, getest in `tests/versie.test.mjs`).
 
 GitHub zet de maandbuild uit na 60 dagen zonder commits in deze repo; je krijgt dan een mail. Weer aanzetten:
 Actions → iOS → **Enable workflow**, en daarna **Run workflow** op `main` voor een verse build.

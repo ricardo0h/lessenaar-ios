@@ -6,7 +6,9 @@ options:
     iOS: "16.0"
 settings:
   base:
-    MARKETING_VERSION: "0.1"
+    # Versie = wat de schil kan; omhoog in de PR die hem iets nieuws laat kunnen, samen met de rij in de README
+    # (tests/versie.test.mjs). De build zet de CI (<run>.<poging>); het getal hieronder telt alleen lokaal. ADR-10.
+    MARKETING_VERSION: "0.2"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
 targets:

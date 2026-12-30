@@ -19,4 +19,7 @@ iOS-schil om Lessenaar (WKWebView + CoreMIDI): Lessenaar op de iPad en de iPhone
   nooit via `file://` of een eigen schema; in terugvalmodus blijft `api.github.com` dicht. `terugval.js` leest namen uit
   de webapp; `tests/terugval.test.mjs` bewaakt die tegen de live site. Reviewer op Opus.
 - `testflight` draait ook elke 1e van de maand (builds verlopen na 90 dagen).
+- **Versie en build (ADR-10 in piano-practice-tracker):** `MARKETING_VERSION` gaat omhoog in de PR die de schil iets
+  nieuws laat kunnen, samen met een rij bovenaan "Versies" in de README (`tests/versie.test.mjs`); de build zet de CI.
+  De job `melden` maakt per build één issue (`ci/build-issue.mjs`). Zeg bij "is het live?" het station (README).
 - Swift kun je in de cloud-sandbox niet bouwen: de CI (`build`) is de compiler. Een merge naar `main` gaat naar TestFlight.

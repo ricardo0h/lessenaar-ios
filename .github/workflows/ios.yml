@@ -108,3 +108,27 @@ jobs:
       - name: Sleutel weg
         if: always()
         run: rm -f "$ASC_KEY_PATH"
+
+  # Eén issue per build (ADR-10 in piano-practice-tracker): gelukt = "Testen: schil build <n> (versie <x>)", niet gelukt
+  # of afgebroken (zoals de maandbuild van 1 dec 2026, geen macOS-runner) = "Schil-build <n> mislukt". Nooit bij een PR.
+  melden:
+    name: Issue van de build
+    if: always() && github.event_name != 'pull_request'
+    needs: [polyfill, build, testflight]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Issue maken
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TESTS: ${{ needs.polyfill.result }}
+          BOUWEN: ${{ needs.build.result }}
+          UPLOAD: ${{ needs.testflight.result }}
+          BERICHT: ${{ github.event.head_commit.message }}
+        run: node ci/build-issue.mjs
