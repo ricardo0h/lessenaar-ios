@@ -22,6 +22,8 @@ function cut(src, startMark, endMark) {
 // Waarden uit de vm-context hebben andere prototypes: vergelijk als JSON.
 const eq = (a, b, msg) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b, msg);
 function fn(src, name) { return cut(src, 'function ' + name + '(', '\n}\n'); }
+// midiPickInput leunt sinds 22 dec 2026 op midiIsPiano (één regel, buiten het blok midiIn). Ontbreekt die op de site: leeg.
+function regel(src, name) { const m = src.match(new RegExp('^function ' + name + '\\(.*\\}$', 'm')); return m ? m[0] : ''; }
 
 function sandbox() {
   const sent = [];
@@ -62,7 +64,7 @@ test('midiIn van Lessenaar: verbinden, noten ontvangen, piano eruit', async () =
   const src = await pageSource();
   const block = cut(src, '/* MIDI-IN-BEGIN', '/* MIDI-IN-END */');
   const { ctx, sent, api } = sandbox();
-  vm.runInContext(fn(src, 'midiParse') + '\n' + fn(src, 'midiPickInput') + '\n' + block + '\nglobalThis.midiIn = midiIn;', ctx);
+  vm.runInContext(fn(src, 'midiParse') + '\n' + regel(src, 'midiIsPiano') + '\n' + fn(src, 'midiPickInput') + '\n' + block + '\nglobalThis.midiIn = midiIn;', ctx);
   const midiIn = ctx.midiIn;
   assert.equal(midiIn.available(), true, 'Lessenaar ziet Web MIDI (dus geen alleen-lezen)');
 
