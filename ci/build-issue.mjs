@@ -14,12 +14,24 @@ export function versie(projectYml) {
   return m[1];
 }
 
+// Eerste regel van het commitbericht; bij een merge-commit ("Merge pull request #12 from …") de titel van de PR eronder.
+export function titel(bericht) {
+  const regels = String(bericht || '').split('\n').map(r => r.trim()).filter(Boolean);
+  return (/^Merge pull request #\d+/.test(regels[0] || '') && regels[1] ? regels[1] + ' (' + regels[0].match(/#\d+/)[0] + ')' : regels[0]) || '';
+}
+
+// Een gelukte build sluit de oudere build-issues. De maandbuild (drie stappen) laat een onbeantwoord test-issue van een
+// build mét wijziging (vijf stappen) open: die stappen zijn dan nog niet gedaan.
+export function sluitOud(oud, event) {
+  return event !== 'schedule' || !/^Testen: /.test(oud.title || '') || /Maandbuild:/.test(oud.body || '');
+}
+
 // De vijf stappen horen bij een build die iets verandert; de maandbuild is dezelfde code opnieuw gebouwd: drie stappen.
 export function issueFor({ resultaat, build, versie, sha, event, bericht, runUrl }) {
   const kort = String(sha || '').slice(0, 7);
   const maand = event === 'schedule';
   const wat = maand ? 'Maandbuild: dezelfde code, opnieuw gebouwd omdat een TestFlight-build na 90 dagen verloopt.'
-    : `Commit ${kort}${bericht ? ': ' + String(bericht).split('\n')[0] : ''}`;
+    : `Commit ${kort}${titel(bericht) ? ': ' + titel(bericht) : ''}`;
   if (resultaat !== 'success') {
     return { title: `Schil-build ${build} mislukt`, labels: [LABEL, 'wacht-op-ricardo'], body:
       `👤 Actie: start de build opnieuw op GitHub (±1 min, daarna een halfuur wachten).\n\n` +
@@ -65,7 +77,7 @@ async function main() {
   const nieuw = await gh('/issues', { method: 'POST', body: JSON.stringify(issue) });
   console.log(`Issue #${nieuw.number}: ${issue.title}`);
   if (resultaat !== 'success') return;
-  for (const oud of open) {
+  for (const oud of open.filter(o => sluitOud(o, e.GITHUB_EVENT_NAME))) {
     await gh(`/issues/${oud.number}/comments`, { method: 'POST', body: JSON.stringify({ body: `Vervangen door build ${build}: #${nieuw.number}.` + VOET }) });
     await gh(`/issues/${oud.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed', state_reason: 'not_planned' }) });
   }

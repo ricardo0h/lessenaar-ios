@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { issueFor, versie, LABEL } from '../ci/build-issue.mjs';
+import { issueFor, versie, titel, sluitOud, LABEL } from '../ci/build-issue.mjs';
 
 const lees = pad => readFileSync(new URL('../' + pad, import.meta.url), 'utf8');
 const PROJECT = lees('project.yml'), README = lees('README.md'), WORKFLOW = lees('.github/workflows/ios.yml');
@@ -76,4 +76,22 @@ test('mislukte of afgebroken build: eigen issue met wat er nu moet', () => {
     assert.match(i.body, /Re-run failed jobs/);
   }
   assert.match(issueFor({ ...basis, resultaat: 'cancelled', event: 'schedule' }).body, /geen macOS-runner/);
+});
+
+test('merge-commit: de titel van de PR, niet "Merge pull request"', () => {
+  const merge = 'Merge pull request #12 from eigenaar/claude/tak\n\nVersie 0.2 en een issue per build';
+  assert.equal(titel(merge), 'Versie 0.2 en een issue per build (#12)');
+  assert.equal(titel('Merge pull request #12 from eigenaar/tak'), 'Merge pull request #12 from eigenaar/tak');
+  assert.equal(titel(''), '');
+  assert.match(issueFor({ ...basis, bericht: merge, resultaat: 'success', event: 'push' }).body, /Commit abcdef1: Versie 0\.2 en een issue per build \(#12\)\n/);
+});
+
+test('de maandbuild sluit geen onbeantwoord test-issue van een build met een wijziging', () => {
+  const wijziging = issueFor({ ...basis, resultaat: 'success', event: 'push' });
+  const maand = issueFor({ ...basis, resultaat: 'success', event: 'schedule' });
+  const mislukt = issueFor({ ...basis, resultaat: 'cancelled', event: 'schedule' });
+  assert.equal(sluitOud(wijziging, 'schedule'), false);
+  assert.equal(sluitOud(maand, 'schedule'), true);
+  assert.equal(sluitOud(mislukt, 'schedule'), true);
+  for (const oud of [wijziging, maand, mislukt]) assert.equal(sluitOud(oud, 'push'), true);
 });

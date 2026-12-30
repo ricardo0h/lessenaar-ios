@@ -14,12 +14,13 @@ drie punten.
 
 | Versie | Wat de schil erbij kan | Eerste build |
 | --- | --- | --- |
-| 0.2 | MIDI-uit en de iPhone als tweede apparaat<br>Bladmuziek scannen naar een eigen map<br>Terugval op de laatste goede versie van de site | na 27.1 |
+| 0.2 | MIDI-uit en de iPhone als tweede apparaat<br>Bladmuziek scannen naar een eigen map<br>Terugval op de laatste goede versie van de site | de eerste na 27.1. Alles in deze rij zat al in 27.1, dat nog 0.1 heette: 0.2 is een hernummering |
 | 0.1 | De proef: de site in een WKWebView met MIDI-in via CoreMIDI, en het scherm blijft aan | 5.2 |
 
 Van `main` naar het toestel, in vier stations: 1 op `main` · 2 TestFlight-build (vanzelf) · 3 geïnstalleerd via
 TestFlight · 4 getest. Elke build krijgt vanzelf één issue hier: `Testen: schil build <n> (versie <x>)` met hooguit
-vijf stappen, of `Schil-build <n> mislukt` als hij niet in TestFlight kwam. Een gelukte build sluit de oudere.
+vijf stappen, of `Schil-build <n> mislukt` als hij niet in TestFlight kwam. Een gelukte build sluit de oudere; de
+maandbuild laat een onbeantwoord test-issue van een build met een wijziging open.
 
 ## Hoe het werkt
 
