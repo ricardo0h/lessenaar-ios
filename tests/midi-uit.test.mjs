@@ -20,6 +20,8 @@ function cut(src, startMark, endMark) {
   return src.slice(a, b + endMark.length);
 }
 function fn(src, name) { return cut(src, 'function ' + name + '(', '\n}\n'); }
+// midiPickInput leunt sinds 22 dec 2026 op midiIsPiano (één regel, buiten het blok midiIn). Ontbreekt die op de site: leeg.
+function regel(src, name) { const m = src.match(new RegExp('^function ' + name + '\\(.*\\}$', 'm')); return m ? m[0] : ''; }
 const eq = (a, b, msg) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b, msg);
 
 // clock: een vaste performance.now(), zodat delay exact te controleren is.
@@ -162,7 +164,7 @@ test('midiIn van Lessenaar met bestemmingen erbij: invoer ongewijzigd', async ()
   const src = await pageSource();
   const block = cut(src, '/* MIDI-IN-BEGIN', '/* MIDI-IN-END */');
   const s = sandbox();
-  vm.runInContext(fn(src, 'midiParse') + '\n' + fn(src, 'midiPickInput') + '\n' + block + '\nglobalThis.midiIn = midiIn;', s.ctx);
+  vm.runInContext(fn(src, 'midiParse') + '\n' + regel(src, 'midiIsPiano') + '\n' + fn(src, 'midiPickInput') + '\n' + block + '\nglobalThis.midiIn = midiIn;', s.ctx);
   const midiIn = s.ctx.midiIn;
   const p = midiIn.connect();
   s.api.ports([{ id: -42, name: 'Port 1' }, PIANO], [PIANO, { id: -3, name: 'Netwerk' }]);
