@@ -18,6 +18,8 @@ iOS-schil om Lessenaar (WKWebView + CoreMIDI): Lessenaar op de iPad en de iPhone
 - **Terugval (risicocode: bepaalt of de app laadt):** de kopie laadt altijd op dezelfde URL (`loadSimulatedRequest`),
   nooit via `file://` of een eigen schema; in terugvalmodus blijft `api.github.com` dicht. `terugval.js` leest namen uit
   de webapp; `tests/terugval.test.mjs` bewaakt die tegen de live site. Reviewer op Opus.
+- Web Inspector (`isInspectable`) alleen binnen `#if DEBUG`: een TestFlight-build is niet te inspecteren, zodat een gekoppelde
+  Mac de opslag van de pagina niet kan uitlezen (`tests/inspecteerbaar.test.mjs`).
 - `testflight` draait ook elke 1e van de maand (builds verlopen na 90 dagen).
 - **Versie en build (ADR-10 in piano-practice-tracker):** `MARKETING_VERSION` gaat omhoog in de PR die de schil iets
   nieuws laat kunnen, samen met een rij bovenaan "Versies" in de README (`tests/versie.test.mjs`); de build zet de CI.
