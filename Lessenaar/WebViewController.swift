@@ -80,7 +80,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView.scrollView.contentInsetAdjustmentBehavior = .never   // de pagina regelt de safe area zelf (viewport-fit=cover)
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 0x16 / 255, green: 0x18 / 255, blue: 0x1A / 255, alpha: 1)
+        // Web Inspector alleen in een ontwikkelbuild: in een Release-build (TestFlight) zou een gekoppelde Mac anders de
+        // opslag van de pagina kunnen uitlezen (tests/inspecteerbaar.test.mjs).
+        #if DEBUG
         if #available(iOS 16.4, *) { webView.isInspectable = true }
+        #endif
 
         let press = UILongPressGestureRecognizer(target: self, action: #selector(openMeting(_:)))
         press.numberOfTouchesRequired = 3
