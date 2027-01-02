@@ -114,6 +114,11 @@ Actions → iOS → **Enable workflow**, en daarna **Run workflow** op `main` vo
 De API-sleutel moet de rol **Admin** hebben: archiveren maakt op een schone runner zelf certificaten aan, en de export
 gebruikt een door Apple beheerd distributiecertificaat.
 
+Dat ontwikkelcertificaat is na de build waardeloos (de sleutel stond alleen op de runner) maar telt mee voor het maximum
+van het account; vol = `Your account has reached the maximum number of certificates`. Daarom ruimt `ci/asc.py` op: vóór
+het archiveren wat eerdere builds achterlieten (`Created via API`), erna dat van de build zelf. Distributiecertificaten
+en certificaten die je zelf aanmaakte blijven staan (`tests/certificaten.test.mjs`).
+
 Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`. Optioneel de variabele `APPLE_TEAM_ID`; zonder die komt de team-id uit
 App Store Connect (`seedId` van de bundle-id).
 
